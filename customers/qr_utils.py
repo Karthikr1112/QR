@@ -16,10 +16,10 @@ def get_checkin_url(request) -> str:
 
 
 def generate_qr_png(url: str, box_size: int = 12, border: int = 3) -> bytes:
-    """Generate a high-error-correction PNG QR code suitable for printing."""
+    """Generate a crisp PNG QR code with medium error correction for fast camera scanning."""
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=box_size,
         border=border,
     )
@@ -32,10 +32,10 @@ def generate_qr_png(url: str, box_size: int = 12, border: int = 3) -> bytes:
 
 
 def generate_qr_svg(url: str, box_size: int = 12, border: int = 3) -> bytes:
-    """Generate a crisp vector SVG QR code for any print size."""
+    """Generate a crisp vector SVG QR code with medium error correction for fast scanning."""
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=box_size,
         border=border,
         image_factory=qrcode.image.svg.SvgPathImage,

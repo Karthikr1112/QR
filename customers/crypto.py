@@ -63,9 +63,9 @@ def hash_phone(plain_phone: str) -> str:
 
 
 def mask_phone(plain_phone: str) -> str:
-    """Mask all but the last 4 digits of a phone number for safe UI display."""
+    """Mask middle digits while keeping only the first 1 and last 1 characters visible."""
     if not plain_phone or plain_phone == "[decryption error]":
         return plain_phone
-    if len(plain_phone) <= 4:
+    if len(plain_phone) <= 2:
         return "*" * len(plain_phone)
-    return f"{'*' * (len(plain_phone) - 4)}{plain_phone[-4:]}"
+    return f"{plain_phone[0]}{'*' * (len(plain_phone) - 2)}{plain_phone[-1]}"

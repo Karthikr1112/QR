@@ -16,7 +16,7 @@ class CustomerCheckInTests(TestCase):
         self.assertNotIn("9876543210", raw_row.phone_encrypted)
         self.assertTrue(raw_row.phone_encrypted.startswith("gAAAA"))
         self.assertEqual(raw_row.phone, "+919876543210")
-        self.assertEqual(raw_row.masked_phone, "*********3210")
+        self.assertEqual(raw_row.masked_phone, "+***********0")
         self.assertEqual(raw_row.phone_hash, hash_phone("+919876543210"))
 
     def test_public_checkin_without_optional_address(self):
@@ -80,21 +80,22 @@ class CustomerCheckInTests(TestCase):
         dash_resp = self.client.get(reverse("customers:dashboard"))
         self.assertEqual(dash_resp.status_code, 200)
         self.assertContains(dash_resp, "Rohan Verma")
-        self.assertContains(dash_resp, "9123456789")
+        self.assertContains(dash_resp, "9********9")
+        self.assertNotContains(dash_resp, "9123456789")
 
         records_default = self.client.get(reverse("customers:records"))
         self.assertEqual(records_default.status_code, 200)
-        self.assertContains(records_default, "9123456789")
+        self.assertContains(records_default, "9********9")
+        self.assertContains(records_default, 'data-phone="9123456789"')
 
-        records_masked = self.client.get(reverse("customers:records"), {"reveal": "0"})
-        self.assertEqual(records_masked.status_code, 200)
-        self.assertContains(records_masked, "******6789")
-        self.assertNotContains(records_masked, "9123456789")
+        records_revealed = self.client.get(reverse("customers:records"), {"reveal": "1"})
+        self.assertEqual(records_revealed.status_code, 200)
+        self.assertContains(records_revealed, "9123456789")
 
         records_search = self.client.get(reverse("customers:records"), {"q": "9123456789"})
         self.assertEqual(records_search.status_code, 200)
         self.assertContains(records_search, "Rohan Verma")
-        self.assertContains(records_search, "9123456789")
+        self.assertContains(records_search, "9********9")
 
         poster_resp = self.client.get(reverse("customers:qr_poster"))
         self.assertEqual(poster_resp.status_code, 200)

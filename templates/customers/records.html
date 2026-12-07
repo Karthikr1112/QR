@@ -181,7 +181,7 @@
                   title="View Details"
                   aria-label="View Details"
                   data-name="{{ item.name|escape }}"
-                  data-phone="{% if show_phones %}{{ item.phone|escape }}{% else %}{{ item.masked_phone|escape }}{% endif %}"
+                  data-phone="{{ item.phone|escape }}"
                   data-address="{{ item.address|default:'—'|escape }}"
                   data-time="{{ item.created_at|date:'M d, Y H:i' }}"
                   onclick="openRecordModal(this)"

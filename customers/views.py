@@ -1,10 +1,10 @@
 import csv
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -64,21 +64,36 @@ def qr_svg_view(request: HttpRequest) -> HttpResponse:
 def dashboard_view(request: HttpRequest) -> HttpResponse:
     """Overview dashboard with KPI metrics, recent submissions, and QR summary."""
     today = timezone.localdate()
-    week_ago = today - timedelta(days=7)
+    tz = timezone.get_current_timezone()
+    week_start = timezone.make_aware(datetime.combine(today - timedelta(days=6), time.min), tz)
+    today_start = timezone.make_aware(datetime.combine(today, time.min), tz)
+    tomorrow_start = today_start + timedelta(days=1)
 
-    total_count = CustomerCheckIn.objects.count()
-    today_count = CustomerCheckIn.objects.filter(created_at__date=today).count()
-    week_count = CustomerCheckIn.objects.filter(created_at__date__gte=week_ago).count()
-    with_address_count = CustomerCheckIn.objects.exclude(address="").count()
+    day_ranges = []
+    agg_kwargs = {
+        "total_count": Count("id"),
+        "today_count": Count("id", filter=Q(created_at__gte=today_start, created_at__lt=tomorrow_start)),
+        "week_count": Count("id", filter=Q(created_at__gte=week_start, created_at__lt=tomorrow_start)),
+        "with_address_count": Count("id", filter=~Q(address="")),
+    }
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        day_start = timezone.make_aware(datetime.combine(day, time.min), tz)
+        day_end = day_start + timedelta(days=1)
+        key = f"day_{offset}"
+        day_ranges.append((day.strftime("%b %d"), key))
+        agg_kwargs[key] = Count("id", filter=Q(created_at__gte=day_start, created_at__lt=day_end))
+
+    stats = CustomerCheckIn.objects.aggregate(**agg_kwargs)
+    total_count = stats["total_count"]
+    today_count = stats["today_count"]
+    week_count = stats["week_count"]
+    with_address_count = stats["with_address_count"]
     without_address_count = max(total_count - with_address_count, 0)
     recent_checkins = CustomerCheckIn.objects.all()[:6]
 
-    daily_labels = []
-    daily_counts = []
-    for offset in range(6, -1, -1):
-        day = today - timedelta(days=offset)
-        daily_labels.append(day.strftime("%b %d"))
-        daily_counts.append(CustomerCheckIn.objects.filter(created_at__date=day).count())
+    daily_labels = [label for label, _ in day_ranges]
+    daily_counts = [stats[key] for _, key in day_ranges]
 
     return render(
         request,
@@ -101,7 +116,7 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
 def records_view(request: HttpRequest) -> HttpResponse:
     """Dedicated customer records page with search, pagination, reveal toggle, and CSV export."""
     query = (request.GET.get("q") or "").strip()
-    show_phones = request.GET.get("reveal", "1") != "0"
+    show_phones = request.GET.get("reveal") == "1"
 
     qs = CustomerCheckIn.objects.all()
     if query:
@@ -122,7 +137,7 @@ def records_view(request: HttpRequest) -> HttpResponse:
             "page_obj": page_obj,
             "query": query,
             "show_phones": show_phones,
-            "total_matching": qs.count(),
+            "total_matching": page_obj.paginator.count,
         },
     )
 

@@ -1,0 +1,295 @@
+{% extends "customers/dashboard_base.html" %}
+{% block title %}Customer Records — QR Check-In{% endblock %}
+{% block page_title %}Customer Records{% endblock %}
+{% block page_subtitle %}Search, view, edit, delete, and export encrypted customer submissions ({{ total_matching }} total).{% endblock %}
+
+{% block page_actions %}
+<div style="display: flex; gap: 10px; flex-wrap: wrap;">
+  {% if show_phones %}
+    <a href="?{% if query %}q={{ query|urlencode }}&{% endif %}{% if page_obj.number > 1 %}page={{ page_obj.number }}&{% endif %}reveal=0" class="btn btn-secondary">
+      Mask Mobile Numbers
+    </a>
+  {% else %}
+    <a href="?{% if query %}q={{ query|urlencode }}&{% endif %}{% if page_obj.number > 1 %}page={{ page_obj.number }}&{% endif %}reveal=1" class="btn btn-secondary">
+      Reveal Mobile Numbers
+    </a>
+  {% endif %}
+  <a href="{% url 'customers:export_csv' %}" class="btn btn-primary">Export CSV</a>
+</div>
+{% endblock %}
+
+{% block page_head %}
+<style>
+  .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .search-row input { flex: 1; min-width: 240px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 13px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  th {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88rem;
+  }
+  .action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .icon-btn:hover { text-decoration: none; }
+  .icon-btn-view:hover { background: #eff6ff; color: #2563eb; border-color: #bfdbfe; }
+  .icon-btn-edit:hover { background: #fefce8; color: #ca8a04; border-color: #fde68a; }
+  .icon-btn-del:hover { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 18px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  /* View Record Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 440px;
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+  }
+  .detail-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .detail-val {
+    font-size: 0.98rem;
+    font-weight: 600;
+    margin-top: 2px;
+    word-break: break-word;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-success">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<div class="card">
+  <form method="get" class="search-row">
+    <input
+      type="text"
+      name="q"
+      value="{{ query }}"
+      placeholder="Search by name, address, or exact mobile number..."
+      class="form-input"
+    >
+    {% if not show_phones %}
+      <input type="hidden" name="reveal" value="0">
+    {% endif %}
+    <button type="submit" class="btn btn-primary">Search</button>
+    {% if query %}
+      <a href="{% url 'customers:records' %}" class="btn btn-secondary">Clear</a>
+    {% endif %}
+  </form>
+
+  <div style="overflow-x: auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Mobile Number</th>
+          <th>Address</th>
+          <th>Submitted At</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td style="color: var(--muted);">{{ item.id }}</td>
+            <td><strong>{{ item.name }}</strong></td>
+            <td class="mono">
+              {% if show_phones %}
+                {{ item.phone }}
+              {% else %}
+                {{ item.masked_phone }}
+              {% endif %}
+            </td>
+            <td>{{ item.address|default:"—" }}</td>
+            <td style="color: var(--muted); white-space: nowrap;">
+              {{ item.created_at|date:"M d, Y H:i" }}
+            </td>
+            <td style="text-align: right; white-space: nowrap;">
+              <div class="action-group">
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-view"
+                  title="View Details"
+                  aria-label="View Details"
+                  data-name="{{ item.name|escape }}"
+                  data-phone="{% if show_phones %}{{ item.phone|escape }}{% else %}{{ item.masked_phone|escape }}{% endif %}"
+                  data-address="{{ item.address|default:'—'|escape }}"
+                  data-time="{{ item.created_at|date:'M d, Y H:i' }}"
+                  onclick="openRecordModal(this)"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+
+                <a
+                  href="{% url 'customers:record_edit' item.id %}"
+                  class="icon-btn icon-btn-edit"
+                  title="Edit Record"
+                  aria-label="Edit Record"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                  </svg>
+                </a>
+
+                <form
+                  method="post"
+                  action="{% url 'customers:record_delete' item.id %}"
+                  style="display: inline; margin: 0;"
+                  onsubmit="return confirm('Delete record for {{ item.name|escapejs }}?');"
+                >
+                  {% csrf_token %}
+                  <button
+                    type="submit"
+                    class="icon-btn icon-btn-del"
+                    title="Delete Record"
+                    aria-label="Delete Record"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 32px;">
+              No matching customer records found.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <div class="pagination">
+      <div>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</div>
+      <div style="display: flex; gap: 8px;">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if not show_phones %}&reveal=0{% endif %}" class="btn btn-secondary" style="padding: 7px 12px;">Previous</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if not show_phones %}&reveal=0{% endif %}" class="btn btn-secondary" style="padding: 7px 12px;">Next</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<div id="record-modal" class="modal-backdrop" onclick="if (event.target === this) closeRecordModal();">
+  <div class="modal-box">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <h2 style="margin: 0; font-size: 1.2rem;">Customer Details</h2>
+      <button type="button" class="icon-btn" onclick="closeRecordModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="detail-row">
+      <div class="detail-label">Full Name</div>
+      <div id="modal-name" class="detail-val"></div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-label">Mobile Number</div>
+      <div id="modal-phone" class="detail-val mono"></div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-label">Address</div>
+      <div id="modal-address" class="detail-val"></div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-label">Submitted At</div>
+      <div id="modal-time" class="detail-val"></div>
+    </div>
+    <div style="margin-top: 18px; text-align: right;">
+      <button type="button" class="btn btn-primary" onclick="closeRecordModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openRecordModal(btn) {
+    document.getElementById("modal-name").textContent = btn.dataset.name;
+    document.getElementById("modal-phone").textContent = btn.dataset.phone;
+    document.getElementById("modal-address").textContent = btn.dataset.address;
+    document.getElementById("modal-time").textContent = btn.dataset.time;
+    document.getElementById("record-modal").classList.add("open");
+  }
+  function closeRecordModal() {
+    document.getElementById("record-modal").classList.remove("open");
+  }
+</script>
+{% endblock %}

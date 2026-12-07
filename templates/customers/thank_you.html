@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Thank You{% endblock %}
+
+{% block extra_head %}
+<style>
+  .thankyou-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.16), transparent 45%),
+      linear-gradient(160deg, #f1f5f9 0%, #e2e8f0 100%);
+  }
+  .thankyou-card {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 24px;
+    padding: 36px 28px;
+    text-align: center;
+    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.15);
+    animation: popIn 0.35s ease-out;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .check-circle {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 12px 24px -8px rgba(16, 185, 129, 0.55);
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<main class="thankyou-shell">
+  <div class="thankyou-card">
+    <div class="check-circle">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </div>
+    <h1 style="margin: 0 0 8px; font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em;">
+      Thank you{% if customer_name %}, {{ customer_name }}{% endif %}!
+    </h1>
+    <p style="margin: 0 0 24px; color: var(--muted); font-size: 0.96rem;">
+      Your details have been safely recorded and your mobile number is encrypted.
+    </p>
+    <a href="{% url 'customers:checkin' %}" class="btn btn-secondary btn-full" style="border-radius: 12px;">
+      Submit Another Entry
+    </a>
+  </div>
+</main>
+{% endblock %}

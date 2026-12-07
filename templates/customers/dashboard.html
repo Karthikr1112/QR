@@ -1,0 +1,212 @@
+{% extends "customers/dashboard_base.html" %}
+{% block title %}Dashboard — QR Check-In{% endblock %}
+{% block page_title %}Dashboard Overview{% endblock %}
+{% block page_subtitle %}Real-time summary of customer QR check-ins and encrypted mobile storage.{% endblock %}
+
+{% block page_actions %}
+<div style="display: flex; gap: 10px; flex-wrap: wrap;">
+  <a href="{% url 'customers:qr_poster' %}" class="btn btn-primary">Print A4 QR Poster</a>
+  <a href="{% url 'customers:export_csv' %}" class="btn btn-secondary">Export CSV</a>
+</div>
+{% endblock %}
+
+{% block page_head %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card { padding: 20px; }
+  .kpi-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .kpi-value {
+    font-size: 2rem;
+    font-weight: 800;
+    margin-top: 6px;
+    line-height: 1.1;
+  }
+  .kpi-foot {
+    margin-top: 8px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 900px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+  .chart-card { padding: 20px; }
+  .chart-title {
+    margin: 0 0 14px;
+    font-size: 1.02rem;
+    font-weight: 700;
+  }
+  .chart-wrap {
+    position: relative;
+    height: 240px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="kpi-grid">
+  <div class="card kpi-card">
+    <div class="kpi-label">Total Customers</div>
+    <div class="kpi-value">{{ total_count }}</div>
+    <div class="kpi-foot">All-time QR submissions</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">Today</div>
+    <div class="kpi-value">{{ today_count }}</div>
+    <div class="kpi-foot">Checked in today</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">Last 7 Days</div>
+    <div class="kpi-value">{{ week_count }}</div>
+    <div class="kpi-foot">Weekly customer volume</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">With Address</div>
+    <div class="kpi-value">{{ with_address_count }}</div>
+    <div class="kpi-foot">Optional address provided</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <section class="card chart-card">
+    <h2 class="chart-title">Check-Ins (Last 7 Days)</h2>
+    <div class="chart-wrap">
+      <canvas id="weeklyChart"></canvas>
+    </div>
+  </section>
+  <section class="card chart-card">
+    <h2 class="chart-title">Address Breakdown</h2>
+    <div class="chart-wrap">
+      <canvas id="addressChart"></canvas>
+    </div>
+  </section>
+</div>
+
+{{ daily_labels|json_script:"daily-labels-data" }}
+{{ daily_counts|json_script:"daily-counts-data" }}
+
+<section class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+    <h2 style="margin: 0; font-size: 1.12rem;">Recent Check-Ins</h2>
+    <a href="{% url 'customers:records' %}" class="btn btn-secondary" style="padding: 7px 12px; font-size: 0.85rem;">
+      View All Records &rarr;
+    </a>
+  </div>
+  <div style="overflow-x: auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Mobile Number</th>
+          <th>Address</th>
+          <th>Submitted</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in recent_checkins %}
+          <tr>
+            <td><strong>{{ item.name }}</strong></td>
+            <td class="mono">{{ item.phone }}</td>
+            <td>{{ item.address|default:"—" }}</td>
+            <td style="color: var(--muted); white-space: nowrap;">{{ item.created_at|date:"M d, H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" style="text-align: center; color: var(--muted); padding: 28px;">
+              No submissions yet. Print your A4 QR poster and scan it to test!
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    if (typeof Chart === "undefined") return;
+    const labels = JSON.parse(document.getElementById("daily-labels-data").textContent);
+    const counts = JSON.parse(document.getElementById("daily-counts-data").textContent);
+
+    new Chart(document.getElementById("weeklyChart"), {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Check-Ins",
+          data: counts,
+          backgroundColor: "#2563eb",
+          borderRadius: 8,
+          maxBarThickness: 38
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+
+    new Chart(document.getElementById("addressChart"), {
+      type: "doughnut",
+      data: {
+        labels: ["With Address", "Phone Only"],
+        datasets: [{
+          data: [{{ with_address_count }}, {{ without_address_count }}],
+          backgroundColor: ["#2563eb", "#cbd5e1"],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "66%",
+        plugins: {
+          legend: { position: "bottom" }
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}

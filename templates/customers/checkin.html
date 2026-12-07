@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block title %}Customer Check-In{% endblock %}
+
+{% block extra_head %}
+<style>
+  .form-page {
+    min-height: 100vh;
+    background: #f1f5f9;
+    padding: 32px 16px 56px;
+  }
+
+  .form-container {
+    width: 100%;
+    max-width: 620px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+
+  .form-accent-bar {
+    height: 6px;
+    background: linear-gradient(90deg, #2563eb 0%, #3b82f6 50%, #0ea5e9 100%);
+  }
+
+  .form-header {
+    padding: 28px 32px 22px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .form-kicker {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #2563eb;
+    background: #eff6ff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+
+  .form-title {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+  }
+
+  .form-desc {
+    margin: 6px 0 0;
+    font-size: 0.94rem;
+    color: #64748b;
+  }
+
+  .form-body {
+    padding: 26px 32px 32px;
+  }
+
+  .field-block {
+    padding: 18px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #f8fafc;
+    margin-bottom: 16px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .field-block:focus-within {
+    background: #ffffff;
+    border-color: #93c5fd;
+  }
+
+  .field-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .field-label {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+  }
+
+  .field-step {
+    color: #94a3b8;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+
+  .phone-counter {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #475569;
+  }
+
+  .phone-counter.valid {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  .field-block .form-input {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 1rem;
+  }
+
+  .field-block .form-input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  }
+
+  .form-actions {
+    margin-top: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .submit-btn {
+    padding: 13px 28px;
+    border: none;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 0.98rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 0.15s ease, transform 0.05s ease;
+  }
+
+  .submit-btn:hover { background: #1d4ed8; }
+  .submit-btn:active { transform: translateY(1px); }
+  .submit-btn:disabled { opacity: 0.75; cursor: wait; }
+
+  @media (max-width: 600px) {
+    .form-page { padding: 14px 10px 36px; }
+    .form-header { padding: 22px 18px 18px; }
+    .form-body { padding: 18px; }
+    .field-block { padding: 14px; }
+    .submit-btn { width: 100%; }
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<main class="form-page">
+  <div class="form-container">
+    <div class="form-accent-bar"></div>
+
+    <div class="form-header">
+      <div class="form-kicker">Visitor Registration</div>
+      <h1 class="form-title">Customer Details Form</h1>
+      <p class="form-desc">Please fill in your contact details below. Fields marked with <span style="color: var(--danger);">*</span> are required.</p>
+    </div>
+
+    <div class="form-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-error">{{ form.non_field_errors|join:", " }}</div>
+        {% endif %}
+
+        <div class="field-block">
+          <div class="field-header">
+            <label class="field-label" for="{{ form.name.id_for_label }}">
+              <span class="field-step">01.</span>{{ form.name.label }} <span style="color: var(--danger);">*</span>
+            </label>
+          </div>
+          {{ form.name }}
+          {% if form.name.errors %}
+            <div class="field-error">{{ form.name.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="field-block">
+          <div class="field-header">
+            <label class="field-label" for="{{ form.phone.id_for_label }}">
+              <span class="field-step">02.</span>{{ form.phone.label }} <span style="color: var(--danger);">*</span>
+            </label>
+            <span id="phone-counter" class="phone-counter">0/10</span>
+          </div>
+          {{ form.phone }}
+          <div id="phone-live-error" class="field-error" style="display: none;"></div>
+          {% if form.phone.errors %}
+            <div class="field-error">{{ form.phone.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="field-block">
+          <div class="field-header">
+            <label class="field-label" for="{{ form.address.id_for_label }}">
+              <span class="field-step">03.</span>{{ form.address.label }}
+            </label>
+          </div>
+          {{ form.address }}
+          {% if form.address.errors %}
+            <div class="field-error">{{ form.address.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="submit-btn" class="submit-btn">
+            <span>Submit Form</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<script>
+  (function () {
+    const phoneInput = document.getElementById("{{ form.phone.id_for_label }}");
+    const errorBox = document.getElementById("phone-live-error");
+    const counter = document.getElementById("phone-counter");
+    const submitBtn = document.getElementById("submit-btn");
+    const form = phoneInput ? phoneInput.closest("form") : null;
+    if (!phoneInput || !errorBox || !form) return;
+
+    function validatePhone(showError) {
+      let val = phoneInput.value.replace(/[^0-9+\s-]/g, "");
+      if (val !== phoneInput.value) phoneInput.value = val;
+
+      const trimmed = val.trim();
+      let digits = trimmed.replace(/\D/g, "");
+      let msg = "";
+
+      if (!trimmed) {
+        msg = showError ? "Mobile number is required." : "";
+      } else if (trimmed.startsWith("+")) {
+        if (digits.length < 10 || digits.length > 15) {
+          msg = "Enter 10 to 15 digits with country code.";
+        } else if (trimmed.startsWith("+91") && !/^91[6-9]\d{9}$/.test(digits)) {
+          msg = "Enter a valid 10-digit mobile number after +91.";
+        }
+      } else {
+        if (digits.length > 10) {
+          phoneInput.value = digits.slice(0, 10);
+          digits = phoneInput.value;
+        }
+        if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
+          msg = "Enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.";
+        }
+      }
+
+      if (!msg && digits.length >= 10 && new Set(digits.slice(-10)).size === 1) {
+        msg = "Please enter a real mobile number.";
+      }
+
+      if (counter) {
+        const displayLen = trimmed.startsWith("+") ? digits.length : Math.min(digits.length, 10);
+        counter.textContent = trimmed.startsWith("+") ? `${displayLen} digits` : `${displayLen}/10`;
+        counter.classList.toggle("valid", !msg && digits.length >= 10);
+      }
+
+      if (msg && showError) {
+        errorBox.textContent = msg;
+        errorBox.style.display = "block";
+        phoneInput.style.borderColor = "var(--danger)";
+        return false;
+      } else {
+        errorBox.textContent = "";
+        errorBox.style.display = "none";
+        phoneInput.style.borderColor = (!msg && digits.length >= 10) ? "#10b981" : "";
+        return !msg;
+      }
+    }
+
+    phoneInput.addEventListener("input", function () {
+      validatePhone(false);
+    });
+    phoneInput.addEventListener("blur", function () {
+      if (phoneInput.value.trim()) validatePhone(true);
+    });
+    form.addEventListener("submit", function (e) {
+      if (!validatePhone(true)) {
+        e.preventDefault();
+        phoneInput.focus();
+        return;
+      }
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.querySelector("span").textContent = "Submitting...";
+      }
+    });
+  })();
+</script>
+{% endblock %}

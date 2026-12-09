@@ -4,10 +4,12 @@
 {% block page_subtitle %}Real-time summary of customer QR check-ins and encrypted mobile storage.{% endblock %}
 
 {% block page_actions %}
+{% if is_admin %}
 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
   <a href="{% url 'customers:qr_poster' %}" class="btn btn-primary">Print A4 QR Poster</a>
   <a href="{% url 'customers:export_csv' %}" class="btn btn-secondary">Export CSV</a>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block page_head %}

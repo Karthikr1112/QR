@@ -74,7 +74,7 @@ class CustomerCheckInTests(TestCase):
         anon_resp = self.client.get(reverse("customers:dashboard"))
         self.assertEqual(anon_resp.status_code, 302)
 
-        User.objects.create_user(username="owner", password="strong-password-123")
+        User.objects.create_user(username="owner", password="strong-password-123", is_staff=True)
         self.client.login(username="owner", password="strong-password-123")
 
         dash_resp = self.client.get(reverse("customers:dashboard"))
@@ -110,7 +110,7 @@ class CustomerCheckInTests(TestCase):
         record.phone = "9876543210"
         record.save()
 
-        User.objects.create_user(username="owner2", password="strong-password-123")
+        User.objects.create_user(username="owner2", password="strong-password-123", is_staff=True)
         self.client.login(username="owner2", password="strong-password-123")
 
         edit_resp = self.client.post(
@@ -126,3 +126,37 @@ class CustomerCheckInTests(TestCase):
         del_resp = self.client.post(reverse("customers:record_delete", args=[record.pk]))
         self.assertRedirects(del_resp, reverse("customers:records"))
         self.assertEqual(CustomerCheckIn.objects.count(), 0)
+
+    def test_standard_user_role_only_sees_masked_dashboard_and_records(self):
+        record = CustomerCheckIn(name="Meera", address="Anna Nagar")
+        record.phone = "9876543210"
+        record.save()
+
+        User.objects.create_user(username="viewer", password="strong-password-123", is_staff=False)
+        self.client.login(username="viewer", password="strong-password-123")
+
+        dash_resp = self.client.get(reverse("customers:dashboard"))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertContains(dash_resp, "9********0")
+        self.assertNotContains(dash_resp, "9876543210")
+        self.assertNotContains(dash_resp, "Export CSV")
+        self.assertNotContains(dash_resp, "Print A4 QR Poster")
+
+        records_resp = self.client.get(reverse("customers:records"), {"reveal": "1"})
+        self.assertEqual(records_resp.status_code, 200)
+        self.assertContains(records_resp, "9********0")
+        self.assertNotContains(records_resp, "9876543210")
+        self.assertNotContains(records_resp, "Export CSV")
+        self.assertNotContains(records_resp, "Reveal Mobile Numbers")
+        self.assertNotContains(records_resp, "View Details")
+
+        self.assertEqual(self.client.get(reverse("customers:export_csv")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("customers:qr_poster")).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("customers:record_edit", args=[record.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("customers:record_delete", args=[record.pk])).status_code,
+            403,
+        )

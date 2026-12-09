@@ -1,8 +1,10 @@
 import csv
 from datetime import datetime, time, timedelta
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
@@ -14,6 +16,23 @@ from .crypto import hash_phone, normalize_phone
 from .forms import CustomerCheckInEditForm, CustomerCheckInForm
 from .models import CustomerCheckIn
 from .qr_utils import generate_qr_png, generate_qr_svg, get_checkin_url
+
+
+def is_admin_user(user) -> bool:
+    return bool(user and user.is_authenticated and (user.is_superuser or user.is_staff))
+
+
+def admin_required(view_func):
+    """Allow only staff/superuser admins; return 403 for standard user accounts."""
+
+    @login_required
+    @wraps(view_func)
+    def _wrapped(request: HttpRequest, *args, **kwargs):
+        if not is_admin_user(request.user):
+            raise PermissionDenied("Administrator access required.")
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
 
 
 def checkin_view(request: HttpRequest) -> HttpResponse:
@@ -116,7 +135,7 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
 def records_view(request: HttpRequest) -> HttpResponse:
     """Dedicated customer records page with search, pagination, reveal toggle, and CSV export."""
     query = (request.GET.get("q") or "").strip()
-    show_phones = request.GET.get("reveal") == "1"
+    show_phones = is_admin_user(request.user) and (request.GET.get("reveal") == "1")
 
     qs = CustomerCheckIn.objects.all()
     if query:
@@ -128,6 +147,9 @@ def records_view(request: HttpRequest) -> HttpResponse:
 
     paginator = Paginator(qs, 25)
     page_obj = paginator.get_page(request.GET.get("page"))
+    elided_pages = paginator.get_elided_page_range(
+        page_obj.number, on_each_side=1, on_ends=1
+    )
 
     return render(
         request,
@@ -135,6 +157,7 @@ def records_view(request: HttpRequest) -> HttpResponse:
         {
             "active_nav": "records",
             "page_obj": page_obj,
+            "elided_pages": elided_pages,
             "query": query,
             "show_phones": show_phones,
             "total_matching": page_obj.paginator.count,
@@ -142,7 +165,7 @@ def records_view(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
+@admin_required
 def record_edit_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Edit an existing customer record and re-encrypt the mobile number."""
     record = get_object_or_404(CustomerCheckIn, pk=pk)
@@ -172,7 +195,7 @@ def record_edit_view(request: HttpRequest, pk: int) -> HttpResponse:
     )
 
 
-@login_required
+@admin_required
 @require_POST
 def record_delete_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Delete a customer record."""
@@ -183,7 +206,7 @@ def record_delete_view(request: HttpRequest, pk: int) -> HttpResponse:
     return redirect("customers:records")
 
 
-@login_required
+@admin_required
 def dashboard_export_csv(request: HttpRequest) -> HttpResponse:
     """Export all customer check-ins as CSV with decrypted phone numbers."""
     response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -205,7 +228,7 @@ def dashboard_export_csv(request: HttpRequest) -> HttpResponse:
     return response
 
 
-@login_required
+@admin_required
 def qr_poster_view(request: HttpRequest) -> HttpResponse:
     """Dedicated A4 printable wall poster displaying the single static QR code."""
     return render(

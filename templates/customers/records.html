@@ -1,9 +1,10 @@
 {% extends "customers/dashboard_base.html" %}
 {% block title %}Customer Records — QR Check-In{% endblock %}
 {% block page_title %}Customer Records{% endblock %}
-{% block page_subtitle %}Search, view, edit, delete, and export encrypted customer submissions ({{ total_matching }} total).{% endblock %}
+{% block page_subtitle %}Search and view customer submissions ({{ total_matching }} total).{% endblock %}
 
 {% block page_actions %}
+{% if is_admin %}
 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
   {% if show_phones %}
     <a href="?{% if query %}q={{ query|urlencode }}&{% endif %}{% if page_obj.number > 1 %}page={{ page_obj.number }}&{% endif %}reveal=0" class="btn btn-secondary">
@@ -16,6 +17,7 @@
   {% endif %}
   <a href="{% url 'customers:export_csv' %}" class="btn btn-primary">Export CSV</a>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block page_head %}
@@ -70,13 +72,65 @@
   .icon-btn-edit:hover { background: #fefce8; color: #ca8a04; border-color: #fde68a; }
   .icon-btn-del:hover { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
 
-  .pagination {
+  .pagination-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    margin-top: 18px;
-    font-size: 0.9rem;
+    gap: 14px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 0.88rem;
     color: var(--muted);
+  }
+  .pagination-info strong {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .pagination-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .page-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .page-btn:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    text-decoration: none;
+  }
+  .page-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 4px 10px -3px rgba(37, 99, 235, 0.45);
+  }
+  .page-btn.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+    background: #f8fafc;
+  }
+  .page-ellipsis {
+    padding: 0 6px;
+    color: var(--muted);
+    font-weight: 600;
+    user-select: none;
   }
 
   /* View Record Modal */
@@ -154,7 +208,9 @@
           <th>Mobile Number</th>
           <th>Address</th>
           <th>Submitted At</th>
-          <th style="text-align: right;">Actions</th>
+          {% if is_admin %}
+            <th style="text-align: right;">Actions</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
@@ -173,6 +229,7 @@
             <td style="color: var(--muted); white-space: nowrap;">
               {{ item.created_at|date:"M d, Y H:i" }}
             </td>
+            {% if is_admin %}
             <td style="text-align: right; white-space: nowrap;">
               <div class="action-group">
                 <button
@@ -225,10 +282,11 @@
                 </form>
               </div>
             </td>
+            {% endif %}
           </tr>
         {% empty %}
           <tr>
-            <td colspan="6" style="text-align: center; color: var(--muted); padding: 32px;">
+            <td colspan="{% if is_admin %}6{% else %}5{% endif %}" style="text-align: center; color: var(--muted); padding: 32px;">
               No matching customer records found.
             </td>
           </tr>
@@ -238,20 +296,60 @@
   </div>
 
   {% if page_obj.paginator.num_pages > 1 %}
-    <div class="pagination">
-      <div>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</div>
-      <div style="display: flex; gap: 8px;">
-        {% if page_obj.has_previous %}
-          <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if not show_phones %}&reveal=0{% endif %}" class="btn btn-secondary" style="padding: 7px 12px;">Previous</a>
-        {% endif %}
-        {% if page_obj.has_next %}
-          <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if not show_phones %}&reveal=0{% endif %}" class="btn btn-secondary" style="padding: 7px 12px;">Next</a>
-        {% endif %}
+    <div class="pagination-bar">
+      <div class="pagination-info">
+        Showing <strong>{{ page_obj.start_index }}</strong>&ndash;<strong>{{ page_obj.end_index }}</strong>
+        of <strong>{{ page_obj.paginator.count }}</strong> records
       </div>
+
+      <nav class="pagination-nav" aria-label="Pagination">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if is_admin and show_phones %}&reveal=1{% endif %}" class="page-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            Prev
+          </a>
+        {% else %}
+          <span class="page-btn disabled" aria-disabled="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            Prev
+          </span>
+        {% endif %}
+
+        {% for num in elided_pages %}
+          {% if num == page_obj.paginator.ELLIPSIS %}
+            <span class="page-ellipsis">&hellip;</span>
+          {% elif num == page_obj.number %}
+            <span class="page-btn active" aria-current="page">{{ num }}</span>
+          {% else %}
+            <a href="?page={{ num }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if is_admin and show_phones %}&reveal=1{% endif %}" class="page-btn">{{ num }}</a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if is_admin and show_phones %}&reveal=1{% endif %}" class="page-btn">
+            Next
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </a>
+        {% else %}
+          <span class="page-btn disabled" aria-disabled="true">
+            Next
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </span>
+        {% endif %}
+      </nav>
     </div>
   {% endif %}
 </div>
 
+{% if is_admin %}
 <div id="record-modal" class="modal-backdrop" onclick="if (event.target === this) closeRecordModal();">
   <div class="modal-box">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -292,4 +390,5 @@
     document.getElementById("record-modal").classList.remove("open");
   }
 </script>
+{% endif %}
 {% endblock %}

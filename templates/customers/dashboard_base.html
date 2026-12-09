@@ -252,6 +252,7 @@
           </svg>
           Customer Records
         </a>
+        {% if is_admin %}
         <a href="{% url 'customers:qr_poster' %}" class="nav-link {% if active_nav == 'qr_poster' %}active{% endif %}">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="3" width="7" height="7"></rect>
@@ -261,6 +262,7 @@
           </svg>
           QR Code (A4 Poster)
         </a>
+        {% endif %}
       </nav>
 
       <div class="nav-section-label" style="margin-top: 22px;">Quick Links</div>
@@ -273,6 +275,7 @@
           </svg>
           Open Customer Form
         </a>
+        {% if is_admin %}
         <a href="{% url 'admin:index' %}" class="nav-link">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"></circle>
@@ -280,6 +283,7 @@
           </svg>
           Django Admin
         </a>
+        {% endif %}
       </nav>
     </div>
 
@@ -288,7 +292,7 @@
         <div class="user-avatar">{{ request.user.username|slice:":1" }}</div>
         <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
           <div style="font-weight: 600; color: #fff;">{{ request.user.username }}</div>
-          <div style="font-size: 0.74rem; color: #94a3b8;">Administrator</div>
+          <div style="font-size: 0.74rem; color: #94a3b8;">{% if is_admin %}Administrator{% else %}User{% endif %}</div>
         </div>
       </div>
       <form method="post" action="{% url 'logout' %}" style="margin: 0;">
